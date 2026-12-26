@@ -11,12 +11,12 @@ function show() {
   [...pal.children].forEach((x, i) => { x.value = S.palette[i]; });
   const p = document.getElementById("preview"), b = document.createElement("div"); b.className = "nj-box"; p.textContent = ""; nijiStyle(p, S);
   for (const l of S.order === "en" ? ["en", "ja"] : ["ja", "en"]) b.append(nijiLine(DEMO[l], l, S.palette));
-  b.querySelectorAll('[data-g="1"]').forEach(x => x.classList.add("nj-on")); p.append(b);
+  p.append(b); nijiSpread(b, b.querySelectorAll('[data-g="1"]'), S.grow);
 }
 let timer; function save() { show(); clearTimeout(timer); timer = setTimeout(() => browser.storage.local.set({ settings: S }), 120); }
 for (const f of fields) f.addEventListener("input", () => { S[f.dataset.k] = f.type === "checkbox" ? f.checked : f.type === "range" ? +f.value : f.value; save(); });
 document.getElementById("reset").addEventListener("click", () => { S = { ...NIJI_DEFAULTS }; save(); });
-browser.storage.local.get("settings").then(r => { S = { ...S, ...(r.settings || {}) }; show(); });
+browser.storage.local.get("settings").then(r => { S = nijiLoad(r.settings); show(); });
 async function aiStatus() {
   const r = await browser.runtime.sendMessage({ type: "ai-status" }).catch(() => null), p = document.getElementById("ai"); if (!r) return;
   p.textContent = !S.ai ? "Off. Words are matched with the dictionary only."

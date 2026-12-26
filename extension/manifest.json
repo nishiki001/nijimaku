@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Nijimaku: Japanese + English subtitles",
   "short_name": "Nijimaku",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Japanese and English subtitles together on YouTube. Matching words share a colour and grow as they are spoken. Free, open source, no account.",
   "browser_specific_settings": {
     "gecko": { "id": "nijimaku@nijimaku.local", "strict_min_version": "140.0", "data_collection_permissions": { "required": ["none"] } }

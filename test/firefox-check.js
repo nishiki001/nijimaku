@@ -20,14 +20,14 @@ const videos = {
   none: { tracks: [], tl: {} }, korean: { tracks: [["ko", "asr", jaAsr]], tl: {} }
 };
 const page = id => `<!doctype html><meta charset=utf-8><title>stand-in</title><style>body{margin:0;background:#0f0f0f}#movie_player{position:relative;width:1280px;height:720px;background:linear-gradient(160deg,#79b4e8 55%,#5d9a45 55%)}video{width:100%;height:100%}</style>
-<div id=movie_player class="html5-video-player ytp-autohide"><video></video><div class=ytp-caption-window-container>NATIVE</div></div><script>
+<div id=movie_player class="html5-video-player ytp-autohide"><video></video><div class=ytp-caption-window-container>NATIVE</div><button class="ytp-subtitles-button" aria-pressed="true" style="position:absolute;top:0"></button></div><script>
 const n=8000*30,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,s)=>[...s].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
 w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
 document.querySelector('video').src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
 let id=${JSON.stringify(id)};const V=${JSON.stringify(Object.fromEntries(Object.entries(videos).map(([k, v]) => [k, v.tracks.map(t => [t[0], t[1]])])))};const p=document.getElementById('movie_player');
 const url=t=>location.origin+'/api/timedtext?v='+id+'&lang='+t[0]+(t[1]?'&kind='+t[1]:'');
 p.getPlayerResponse=()=>({videoDetails:{videoId:id},captions:V[id].length?{playerCaptionsTracklistRenderer:{captionTracks:V[id].map(t=>({languageCode:t[0],kind:t[1]||undefined,baseUrl:url(t)}))}}:undefined});
-p.loadModule=()=>{};p.setOption=()=>{const x=new XMLHttpRequest();x.open('GET',url(V[id][0])+'&fmt=json3&pot=TOKEN&c=WEB');x.send()};
+p.loadModule=()=>{};p.setOption=()=>{document.body.dataset.asked=1+(+document.body.dataset.asked||0);const x=new XMLHttpRequest();x.open('GET',url(V[id][0])+'&fmt=json3&pot=TOKEN&c=WEB');x.send()};
 window.go=v=>{id=v;history.pushState({},'','/watch?v='+v);document.dispatchEvent(new CustomEvent('yt-navigate-finish'))};</script>`;
 const log = [], MODEL = process.env.MODEL_DIR; let modelHits = 0;
 const server = http.createServer((q, r) => {
@@ -62,12 +62,22 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
     ok("Japanese video puts Japanese on top", s.lines && s.lines[0][0] === "ja" && s.lines[1][1] === "This circuit is very simple", s);
     s = await until(x => x.on.length); ok("回路 and circuit light up together", String(s.on) === "回路,circuit", s.on);
     ok("both have the same colour", s.onColours.length === 1, s.onColours); ok("each match has its own colour", s.colours === s.groups && s.groups >= 4, s);
-    await d.sleep(250); s = await state(); ok("spoken words are larger", s.scale.length === 2 && s.scale.every(m => /matrix\(1\.14/.test(m)), s.scale);
+    await d.sleep(250); s = await state(); ok("spoken words are larger", s.scale.length === 2 && s.scale.every(m => /matrix\(1\.45/.test(m)), s.scale);
+    const fit = await d.executeScript(`const r=e=>e.getBoundingClientRect(),p=r(document.querySelector('#movie_player')),b=r(document.querySelector('.nj-box'));let bad=[];document.querySelectorAll('.nj-line').forEach(l=>{const w=[...l.querySelectorAll('.nj-w')].map(e=>[e.textContent,r(e)]).sort((a,b)=>a[1].left-b[1].left);w.forEach((x,i)=>{if(i&&w[i-1][1].right>x[1].left+2)bad.push(w[i-1][0]+'/'+x[0])})});return{share:b.height/p.height,bad}`);
+    console.log("subtitle box height: " + (100 * fit.share).toFixed(1) + "% of the video"); ok("box is compact", fit.share < 0.125, fit); ok("big word doesn't cover its neighbours", !fit.bad.length, fit.bad);
     ok("furigana shown", s.rt.includes("かいろ"), s.rt); ok("YouTube's own captions hidden", s.native === "none", s.native); await shot("japanese-video");
     await seek(3.2); s = await state(); ok("highlight moves on to 簡単 / simple", String(s.on) === "簡単,simple", s.on);
     await seek(12.1); s = await state(); ok("食べなかった lights up didn't eat", String(s.on) === "食べなかった,didn't,eat", s.on);
     await seek(20); s = await state(); ok("nothing shown when nobody talks", s.hidden, s);
     ok("asks YouTube only with its token", log.filter(x => /nj=1/.test(x)).every(x => /pot=TOKEN/.test(x)));
+
+    const press = v => d.executeScript("document.querySelector('.ytp-subtitles-button').setAttribute('aria-pressed',arguments[0])", v);
+    await seek(1.7); await press("false"); await d.sleep(450); s = await state(); ok("CC button off hides everything", s.hidden && s.native !== "none", s);
+    await press("true"); await d.sleep(450); s = await state(); ok("CC button on brings it back", !s.hidden && s.native === "none" && String(s.on) === "回路,circuit", s);
+    await press("false"); await d.executeScript("document.body.dataset.asked=0;go('human')"); await d.sleep(1500); s = await state();
+    ok("next video stays off, and CC isn't forced on", s.hidden && await d.executeScript("return document.body.dataset.asked") === "0", s); await press("true"); await until(x => !x.hidden); await d.executeScript("go('autoja')"); await until(x => x.lines.length && x.lines[0][0] === "ja");
+    const alt = c => d.executeScript("document.dispatchEvent(new KeyboardEvent('keydown',{altKey:true,code:arguments[0],bubbles:true}))", c);
+    await alt("Period"); await d.sleep(300); s = await state(); ok("timing can be nudged", /0\.1 s later/.test(s.note), s.note); await alt("Comma"); await d.sleep(300);
 
     t0 = Date.now(); await d.executeScript("go('human')"); await seek(1.4); s = await until(x => x.lines.length && x.lines[0][0] === "en"); console.log("next video ready after " + (Date.now() - t0) + " ms");
     ok("English video puts English on top", s.lines && s.lines[0][0] === "en", s.lines); ok("two English lines join one Japanese line", s.lines[0][1] === "Let's build a big castle near the river today." && s.lines[1][1] === "今日は川の近くに大きな城を建てよう", s.lines);

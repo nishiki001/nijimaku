@@ -6,15 +6,16 @@ both grow while they are being spoken. Free, open source, no account, no limits.
 - The video's own language goes on top (you can change that).
 - Furigana over kanji. Point at a word for its meaning.
 - Fonts, sizes, colours, background, position and timing are adjustable: click the toolbar icon.
-- Alt+J turns it on and off.
+- YouTube's CC button (or the C key) turns the subtitles on and off. Alt+J switches Nijimaku itself off, so you get YouTube's own captions.
+- If the highlight is early or late on a video, nudge it with Alt+, and Alt+. (comma: earlier, full stop: later).
 
 ## Install
 
-**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.1.0.zip`.
+**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.2.0.zip`.
 Firefox forgets it when it closes.
 
 **To keep it:** regular Firefox only keeps add-ons signed by Mozilla. Signing is free: at
-https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.1.0.zip`,
+https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.2.0.zip`,
 then open the signed `.xpi` you get back in Firefox. (Firefox ESR and Developer Edition can skip this: set
 `xpinstall.signatures.required` to `false` in `about:config`.)
 

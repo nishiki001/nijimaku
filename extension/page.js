@@ -32,7 +32,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function token(id, lang) {
   if (seen[id] && seen[id].get("pot")) return seen[id];
   const p = player();
-  try { if (p.loadModule) p.loadModule("captions"); if (p.setOption) p.setOption("captions", "track", { languageCode: lang }); } catch (e) { /* keep going without it */ }
+  const b = p && p.querySelector(".ytp-subtitles-button"), off = b && b.getAttribute("aria-pressed") !== "true";
+  if (!off) try { if (p.loadModule) p.loadModule("captions"); if (p.setOption) p.setOption("captions", "track", { languageCode: lang }); } catch (e) { /* keep going without it */ }
   for (let i = 0; i < 20 && !(seen[id] && seen[id].get("pot")); i++) await sleep(150);
   return seen[id] || null;
 }

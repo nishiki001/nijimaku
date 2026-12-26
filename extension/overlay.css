@@ -4,17 +4,19 @@
 .ad-showing #nijimaku { display: none; }
 html.nijimaku-on .ytp-caption-window-container { display: none !important; }
 #nijimaku [hidden] { display: none !important; }
-.nj-box { pointer-events: auto; text-align: center; background: var(--nj-bg); border-radius: .5em; padding: .3em .8em .35em; font-size: clamp(13px, calc(var(--nj-h, 400px) * .05), 72px); max-width: 100%; box-sizing: border-box; cursor: default; }
-.nj-line { color: var(--nj-plain); font-weight: var(--nj-weight); text-shadow: var(--nj-shadow); line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
-.nj-ja { font-family: var(--nj-ja-font); font-size: calc(var(--nj-ja-size) * 1em); line-height: 1.75; }
-.nj-nofuri .nj-ja { line-height: 1.4; } .nj-nofuri rt { display: none; }
-.nj-en { word-spacing: .22em; font-family: var(--nj-en-font); font-size: calc(var(--nj-en-size) * 1em); }
-.nj-w { display: inline-block; transition: transform .12s ease-out; transform-origin: 50% 75%; }
-.nj-ja .nj-w { margin: 0 .07em; }
-.nj-en + .nj-ja { margin-top: .12em; }
-.nj-w rt { font-size: .48em; font-weight: 500; user-select: none; }
+.nj-box { pointer-events: auto; text-align: center; background: var(--nj-bg); border-radius: .5em; padding: .12em .6em .18em; font-size: clamp(12px, calc(var(--nj-h, 400px) * .036), 56px); max-width: 86%; box-sizing: border-box; cursor: default; }
+.nj-line { color: var(--nj-plain); font-weight: var(--nj-weight); text-shadow: var(--nj-shadow); line-height: 1.22; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nj-ja { font-family: var(--nj-ja-font); font-size: calc(var(--nj-ja-size) * 1em); }
+.nj-nofuri rt { display: none; }
+.nj-en { font-family: var(--nj-en-font); font-size: calc(var(--nj-en-size) * 1em); }
+/* The spoken word grows in place; its neighbours slide aside (--dx, set by nijiSpread) so nothing overlaps or re-wraps. */
+.nj-w { display: inline-block; transition: transform .1s ease-out; transform: translateX(var(--dx, 0px)); transform-origin: 50% 80%; }
+.nj-p { position: relative; left: var(--dx, 0px); transition: left .1s ease-out; }
+.nj-ja .nj-w { margin: 0 .03em; }
+.nj-line + .nj-line { margin-top: calc((var(--nj-grow) - 1) * .45em); }
+.nj-w rt { font-size: .45em; line-height: 1; font-weight: 500; user-select: none; }
 [data-colours="all"] .nj-w[data-g], [data-colours="spoken"] .nj-w.nj-on { color: var(--c, var(--nj-plain)); }
-.nj-w.nj-on { transform: scale(var(--nj-grow)); position: relative; z-index: 1; }
+.nj-w.nj-on { transform: translateX(var(--dx, 0px)) scale(var(--nj-grow)); position: relative; z-index: 1; }
 .nj-bold .nj-w.nj-on { -webkit-text-stroke: .025em currentColor; }
 .nj-note, .nj-tip { background: rgba(8,8,12,.88); color: #fff; font: 500 clamp(12px, calc(var(--nj-h, 400px) * .028), 26px)/1.45 "Noto Sans", "Noto Sans CJK JP", sans-serif; border-radius: .5em; padding: .4em .8em; margin-bottom: .5em; max-width: 70%; }
 .nj-tip b { color: #ffd95a; }

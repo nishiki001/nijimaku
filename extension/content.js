@@ -32,7 +32,17 @@ function mount() {
   }
   return true;
 }
-function style() { if (box) { nijiStyle(box, S); box.style.setProperty("--nj-bottom", String(S.bottom / 100)); } document.documentElement.classList.toggle("nijimaku-on", S.enabled && units.length > 0); }
+function style() { if (box) { nijiStyle(box, S); box.style.setProperty("--nj-bottom", String(S.bottom / 100)); } document.documentElement.classList.toggle("nijimaku-on", active() && units.length > 0); }
+
+/* Subtitles follow YouTube's own CC button (and its C key). */
+let cc = true;
+const ccOn = () => { const b = document.querySelector("#movie_player .ytp-subtitles-button"); return !b || b.getAttribute("aria-pressed") === "true"; };
+const active = () => S.enabled && (cc || !S.followCC);
+function watchCC() {
+  const now = ccOn(); if (now === cc) return; cc = now; if (!S.followCC) return;
+  if (!cc) { shown = -2; if (box) { box.querySelector(".nj-box").hidden = true; box.querySelector(".nj-tip").hidden = true; } say(""); style(); }
+  else if (units.length) { shown = -2; style(); } else begin();
+}
 
 let heldPause = false;
 function hover(e) {
@@ -49,13 +59,15 @@ function hover(e) {
 
 async function begin() {
   const me = ++run; units = []; shown = -1; current = null; if (box) box.querySelector(".nj-box").hidden = true; say(""); style();
-  if (!S.enabled || location.pathname !== "/watch") return;
+  cc = ccOn(); if (!active() || location.pathname !== "/watch") return;
   const want = new URLSearchParams(location.search).get("v"); current = want;
   let info = null;
-  for (let i = 0; i < 40 && me === run; i++) { if (mount()) { info = await getInfo(); if (info && info.id === want) break; } info = null; await sleep(400); }
+  for (let i = 0; i < 40 && me === run; i++) { if (mount()) { info = await getInfo(); if (info && info.id === want) break; }
+    cc = ccOn(); if (!active()) return; info = null; await sleep(400); }
   if (me !== run || !info) return;
   if (info.live) return say("Nijimaku: livestreams don't have captions to match yet.");
   if (!info.tracks.length) return say("Nijimaku: this video has no captions.");
+  cc = ccOn(); if (!active()) return;
   const pick = C.choose(info.tracks, S.preferHuman);
   if (!pick) return say("Nijimaku: this video isn't in Japanese or English.");
   try {
@@ -78,7 +90,7 @@ async function build(me, pick, own, other, asr) {
   const reply = await browser.runtime.sendMessage({ type: "align", cues: pairs.map(p => ({ [pick.lang]: p.src.text, [pick.other]: p.tgt ? p.tgt.text : "" })) });
   if (me !== run || !reply) return;
   const words = reply.rows;
-  units = pairs.map((p, i) => ({ start: p.start, end: p.end, lang: pick.lang, other: pick.other, ja: words[i].ja, en: words[i].en, times: C.timeTokens(words[i][pick.lang], p.src, asr, pick.lang) }));
+  units = C.fitUnits(pairs.map((p, i) => ({ start: p.start, end: p.end, lang: pick.lang, other: pick.other, ja: words[i].ja, en: words[i].en, times: C.timeTokens(words[i][pick.lang], p.src, asr, pick.lang) })));
   shown = -2; style();
   if (other && S.ai) improve(me, reply.job);
 }
@@ -87,6 +99,7 @@ async function build(me, pick, own, other, asr) {
 async function improve(me, job) {
   const mine = units, todo = new Set(mine.map((_, i) => i)); let told = false;
   while (me === run && units === mine && todo.size && S.ai) {
+    if (!active()) { await sleep(500); continue; }
     const now = video.currentTime * 1000 + S.offset, next = [...todo].sort((a, b) => a - b);
     let k = next.findIndex(i => mine[i].start > now); if (k < 0) k = 0;
     const r = await browser.runtime.sendMessage({ type: "refine", job, rows: next.slice(k, k + 4) }).catch(() => null);
@@ -116,33 +129,40 @@ function find(t) {
   if (r < 0) return -1;
   return t < units[r].end + 350 ? r : -1;
 }
-let spoken = "";
+const LEAD = 80; // light up slightly early: a late highlight feels wrong, an early one does not
+let spoken = "", ccCheck = 0;
 function tick() {
   requestAnimationFrame(tick);
   if (note && Date.now() > noteUntil) say("");
-  if (!box || !video || !S.enabled || !units.length) return;
-  const t = video.currentTime * 1000 + S.offset, i = find(t);
+  if (Date.now() - ccCheck > 200) { ccCheck = Date.now(); watchCC(); }
+  if (!box || !video || !active() || !units.length) return;
+  const t = video.currentTime * 1000 + LEAD - S.offset, i = find(t);
   if (i !== shown) { draw(i); spoken = ""; }
   if (i < 0) return;
   const u = units[i]; let w = -1;
   u.times.forEach((x, k) => { if (x && x[0] <= t && t < x[1] + 120) w = k; });
   const key = i + ":" + w; if (key === spoken) return; spoken = key;
-  const lines = box.querySelector(".nj-box"); lines.querySelectorAll(".nj-on").forEach(x => x.classList.remove("nj-on"));
-  if (w < 0) return;
+  const lines = box.querySelector(".nj-box");
+  if (w < 0) return nijiSpread(lines, [], S.grow);
   const g = u[u.lang][w].g;
-  if (g === undefined) { const x = lines.querySelector(`.nj-${u.lang} [data-i="${w}"]`); if (x) x.classList.add("nj-on"); }
-  else lines.querySelectorAll(`[data-g="${g}"]`).forEach(x => x.classList.add("nj-on"));
+  nijiSpread(lines, lines.querySelectorAll(g === undefined ? `.nj-${u.lang} [data-i="${w}"]` : `[data-g="${g}"]`), S.grow);
 }
 
-browser.storage.local.get("settings").then(r => { S = { ...S, ...(r.settings || {}) }; begin(); tick(); });
+browser.storage.local.get("settings").then(r => { S = nijiLoad(r.settings); begin(); tick(); });
 browser.storage.onChanged.addListener(ch => {
   if (!ch.settings) return;
-  const old = S; S = { ...NIJI_DEFAULTS, ...(ch.settings.newValue || {}) };
-  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai) begin(); else { style(); shown = -2; }
+  const old = S; S = nijiLoad(ch.settings.newValue);
+  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai || old.followCC !== S.followCC) begin(); else { style(); shown = -2; }
 });
 document.addEventListener("yt-navigate-finish", () => { if (new URLSearchParams(location.search).get("v") !== current || location.pathname !== "/watch") begin(); });
 document.addEventListener("keydown", e => {
-  if (!e.altKey || e.code !== "KeyJ" || e.ctrlKey || e.metaKey) return;
+  if (!e.altKey || e.ctrlKey || e.metaKey) return;
+  const nudge = { Comma: -100, Period: 100 }[e.code];
+  if (nudge && active() && units.length) {
+    e.preventDefault(); const offset = Math.max(-3000, Math.min(3000, S.offset + nudge)); browser.storage.local.set({ settings: { ...S, offset } });
+    return say("Highlight timing: " + (offset ? Math.abs(offset) / 1000 + " s " + (offset < 0 ? "earlier" : "later") : "normal"), 2000);
+  }
+  if (e.code !== "KeyJ") return;
   e.preventDefault(); browser.storage.local.set({ settings: { ...S, enabled: !S.enabled } });
 }, true);
 })();
