@@ -11,17 +11,17 @@ both grow while they are being spoken. Free, open source, no account, no limits.
 
 ## Install
 
-**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.3.0.zip`.
+**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.4.0.zip`.
 Firefox forgets it when it closes.
 
 **To keep it:** regular Firefox only keeps add-ons signed by Mozilla. Signing is free: at
-https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.3.0.zip`,
+https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.4.0.zip`,
 then open the signed `.xpi` you get back in Firefox. (Firefox ESR and Developer Edition can skip this: set
 `xpinstall.signatures.required` to `false` in `about:config`.)
 
 ## How it works
 
-1. `page.js` downloads the captions YouTube's player uses, plus a second language: human-made if there is one, otherwise YouTube's machine translation, and if YouTube refuses that (it often does), a built-in translator.
+1. `page.js` downloads the captions YouTube's player uses, plus a second language: human-made if there is one, otherwise the built-in translator (YouTube's machine translation is an option in the settings).
    On dubbed videos it follows the voice you are listening to.
 2. `lib/captions.js` lines up the two tracks. Word timing comes from YouTube's auto-captions; without them it is estimated from word length.
 3. `lib/align.js` splits the Japanese with kuromoji and matches words using JMdict, katakana sound-alikes, numbers, and
@@ -32,6 +32,10 @@ then open the signed `.xpi` you get back in Firefox. (Firefox ESR and Developer 
 
 The built-in translator (`lib/translate.js`) uses Mozilla's Firefox translation models. Each direction is one download of about 38 MB.
 Auto-captions are regrouped at the speaker's pauses first, so it translates whole phrases.
+
+Before translating, `lib/topics.js` reads the title, tags, category and all the subtitles to work out the topic (games, computers,
+cooking, music, fitness, money, film, cars, 3D printing or baseball) and picks words to suit: "chest" is チェスト in a game and 胸 in a
+workout. Your own words go in the settings, one per line, like `chest = チェスト`. The topic lists are easy to extend.
 
 It contacts YouTube, plus Hugging Face and Mozilla's model storage for those downloads. What you watch is not sent to anyone else.
 
@@ -51,6 +55,9 @@ When timing or matching looks wrong, open the settings and press *Copy report fo
 (the second uses a stand-in for YouTube).
 Set `MODEL_DIR` to a folder with the two model files to include the AI model. On loose, natural translations
 (`test/loose-b.js`, not used for tuning) it finds 44 of 49 expected matches, against 38 with the dictionary alone. `extension/data/extra.tsv` is the easy place to add missing words.
+
+`MT_DIR` (a folder with the translator files, laid out as in `lib/translate.js`) adds `node test/translate-check.js` and
+`node test/topic-check.js`. On 23 made-up lines written after the topic lists, knowing the topic took the right word from 15 to 23.
 
 ## Licence
 

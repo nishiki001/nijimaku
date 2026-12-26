@@ -74,8 +74,13 @@ async function startMT(pair) {
 async function translate({ job: id, rows }) {
   const j = jobs.get(id); if (!j) return { state: "gone" };
   const s = await startMT(j.from + "-" + j.to); if (s.state !== "ready") return { state: s.state, error: s.error };
-  const { dict, tok } = await start(), out = [];
-  const texts = await ask({ type: "translate", pair: j.from + "-" + j.to, texts: rows.map(i => j.rows[i][j.from].map(k => k.t).join("")), game: j.game });
+  const { dict, tok } = await start(), out = [], T = NijiTopics, source = rows.map(i => j.rows[i][j.from].map(k => k.t).join(""));
+  const texts = await ask({ type: "translate", pair: j.from + "-" + j.to, texts: source.map(t => T.before(j.plan, t, j.from)) });
+  const align = async (jt, et) => {
+    const chunks = NijiAlign.chunkJapanese(jt, tok, dict), words = NijiAlign.tokenizeEnglish(et), near = j.ai && ai.state === "ready" ? NijiModel.scorer(chunks, words, await ai.run(chunks), await ai.run(words)) : null;
+    return { chunks, words, links: NijiAlign.alignCue(chunks, words, dict, near) };
+  };
+  for (let n = 0; n < texts.length; n++) if (texts[n]) texts[n] = await T.after(j.plan, source[n], texts[n], j.to, align);
   for (let n = 0; n < rows.length; n++) {
     const r = j.rows[rows[n]]; r[j.to] = !texts[n] ? [] : j.to === "ja" ? NijiAlign.chunkJapanese(texts[n], tok, dict) : NijiAlign.tokenizeEnglish(texts[n]);
     let near = null; if (j.ai && ai.state === "ready" && texts[n]) near = NijiModel.scorer(r.ja, r.en, await ai.run(r.ja), await ai.run(r.en));
@@ -109,7 +114,7 @@ async function refine({ job: id, rows }) {
 browser.runtime.onMessage.addListener(msg => {
   if (msg.type === "refine") return refine(msg);
   if (msg.type === "translate") return translate(msg);
-  if (msg.type === "ai-status") return Promise.resolve({ state: ai.state, progress: ai.progress, error: ai.error, mt: Object.values(mt).map(s => ({ state: s.state, progress: s.progress, error: s.error })) });
+  if (msg.type === "ai-status") return Promise.resolve({ state: ai.state, progress: ai.progress, error: ai.error, topics: jobs.has(lastJob) ? NijiTopics.names(jobs.get(lastJob).plan.topics) : null, mt: Object.values(mt).map(s => ({ state: s.state, progress: s.progress, error: s.error })) });
   if (msg.type !== "align") return undefined;
   return (async () => {
     const { dict, tok } = await start(), A = NijiAlign, breathe = () => new Promise(r => setTimeout(r, 0));
@@ -125,7 +130,8 @@ browser.runtime.onMessage.addListener(msg => {
       if (i % 40 === 39) await breathe();
     }
     if (msg.from && msg.ai) startAI();
-    jobs.set(++lastJob, { rows, learned, from: msg.from, to: msg.to, ai: msg.ai, game: NijiTranslate.isGame(msg.cues.map(c => c.ja || c.en || "").join(" ")) }); while (jobs.size > 4) jobs.delete(jobs.keys().next().value);
-    return { job: lastJob, rows: out };
+    const topics = NijiTopics.detect(msg.meta, msg.cues.map(c => (msg.from ? c[msg.from] : c.ja || c.en) || "").join("\n"));
+    jobs.set(++lastJob, { rows, learned, from: msg.from, to: msg.to, ai: msg.ai, plan: NijiTopics.plan(topics, msg.words) }); while (jobs.size > 4) jobs.delete(jobs.keys().next().value);
+    return { job: lastJob, rows: out, topics };
   })();
 });

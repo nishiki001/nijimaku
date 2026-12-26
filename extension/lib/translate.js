@@ -20,20 +20,14 @@ const FILES = {
 };
 
 /* Auto-captions are lower case, unpunctuated and full of "um"; the models expect tidy sentences. */
-const NAMES = /\b(minecraft|creepers?|endermans?|endermen|skeletons?|nether|netherite|redstone|obsidian|elytra|hoppers?|enchantment|steve|alex|herobrine|withers?|blazes?|ghasts?|piglins?|ender dragon|ender pearls?|crafting table|pickaxes?|youtube|japan|japanese|english)\b/gi;
-const GAME_WORDS = [[/\bmob farms?\b/gi, "monster farm"], [/\bmobs\b/gi, "monsters"], [/\bmob\b/gi, "monster"], [/\bchests\b/gi, "treasure chests"], [/\bchest\b/gi, "treasure chest"], [/\bdespawn(s|ed|ing)?\b/gi, (_, e) => ({ s: "disappears", ed: "disappeared", ing: "disappearing" })[e] || "disappear"],
-  [/\b(leave|drop|hit|smash) (a |the |that )?like( button)?\b/gi, "press the like button"], [/\bsubscribe\b(?! to)/gi, "subscribe to the channel"]];
-const GAME = /minecraft|creeper|redstone|nether\b|villager|ender|マイクラ|マインクラフト|クリーパー|レッドストーン|ネザー|村人/gi;
 const SOUNDS = { music: "音楽", applause: "拍手", laughter: "笑い", "音楽": "Music", "拍手": "Applause", "笑い": "Laughter", "笑": "Laughter" };
-const isGame = text => (text.match(GAME) || []).length >= 3;
-function tidy(text, lang, game) {
+function tidy(text, lang) {
   let t = text.replace(/\s+/g, " ").trim();
   if (lang === "ja") {
-    t = t.replace(/(えーっと|えっと|えーと|あのー|えー(?=[、\s]))[、\s]*/g, "").replace(/ツルハシ/g, "つるはし");
+    t = t.replace(/(えーっと|えっと|えーと|あのー|えー(?=[、\s]))[、\s]*/g, "");
     return t && !/[。！？!?」]$/.test(t) ? t + "。" : t;
   }
   t = t.replace(/\b(um+|uh+|erm)\b,?\s*/gi, "").replace(/\bi\b/g, "I").trim();
-  if (game) { for (const [a, b] of GAME_WORDS) t = t.replace(a, b); t = t.replace(NAMES, w => w.replace(/\b[a-z]/g, c => c.toUpperCase())); }
   if (!t) return t;
   t = t[0].toUpperCase() + t.slice(1);
   return /[.!?…"]$/.test(t) ? t : t + ".";
@@ -70,11 +64,11 @@ function engine(wasm, loadGlue) {
   });
 }
 /* Translate caption lines; sound notes like [Music] are looked up instead. */
-function lines(run, texts, from, to, game) {
-  const out = texts.map(sound), todo = texts.map((t, i) => [i, out[i] === null ? tidy(t, from, game) : ""]).filter(x => x[1]);
+function lines(run, texts, from, to, before) {
+  const out = texts.map(sound), todo = texts.map((t, i) => [i, out[i] === null ? tidy(before ? before(t) : t, from) : ""]).filter(x => x[1]);
   if (todo.length) run(todo.map(x => x[1])).forEach((t, k) => { out[todo[k][0]] = finish(t, to); });
   return out.map(t => t || "");
 }
-const api = { BASE, FILES, isGame, tidy, engine, lines };
+const api = { BASE, FILES, tidy, engine, lines };
 if (typeof module !== "undefined") module.exports = api; else root.NijiTranslate = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

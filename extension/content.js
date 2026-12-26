@@ -58,7 +58,7 @@ function hover(e) {
   tip.hidden = false;
 }
 
-let refusedUntil = 0, facts = null;
+let refusedUntil = 0, builtinDown = 0, facts = null;
 async function begin() {
   const me = ++run; units = []; shown = -1; current = null; if (box) box.querySelector(".nj-box").hidden = true; say(""); style();
   cc = ccOn(); if (!active() || location.pathname !== "/watch") return;
@@ -79,13 +79,13 @@ async function begin() {
     let other = null, asr = null, how = "human";
     if (pick.asr) try { asr = C.unitsOf(C.parse(await load(info.id, pick.asr)), pick.lang); } catch (e) { /* timing falls back to word length */ }
     if (pick.otherHuman) other = await load(info.id, pick.otherHuman).then(C.parse).catch(() => null);
-    if (!other && S.translator === "auto" && Date.now() > refusedUntil) {
+    if (!other && (S.translator === "youtube" || Date.now() < builtinDown) && Date.now() > refusedUntil) {
       how = "youtube"; other = await Promise.race([load(info.id, pick.own, pick.other).then(C.parse).catch(() => null), sleep(4000).then(() => null)]);
       if (!other) refusedUntil = Date.now() + 20 * 60000; // YouTube limits these; don't keep asking
     }
     if (me !== run) return;
     if (!other || !other.length) { how = "built-in"; other = null; }
-    facts = { v: info.id, voice: info.voice, tracks: info.tracks.map(t => t.lang + (t.kind ? "/" + t.kind : "")), source: pick.own.lang + "/" + (pick.own.kind || "human"), translation: how, dub: pick.dub, wordTimes: own.some(c => c.marks) ? "own" : asr ? "auto-captions, " + asr.length + " words" : "estimated", raw: own };
+    facts = { v: info.id, title: info.meta.title, category: info.meta.category, voice: info.voice, tracks: info.tracks.map(t => t.lang + (t.kind ? "/" + t.kind : "")), source: pick.own.lang + "/" + (pick.own.kind || "human"), translation: how, dub: pick.dub, wordTimes: own.some(c => c.marks) ? "own" : asr ? "auto-captions, " + asr.length + " words" : "estimated", raw: own, meta: info.meta };
     await build(me, pick, other ? own : C.resegment(own, pick.lang), other, asr); if (me !== run) return;
     say(pick.dub ? "Nijimaku: you're hearing a dubbed voice, so words can't be timed to it. Pick the original under the gear, Audio track." : "", 9000);
   } catch (e) { if (me === run) { console.warn("Nijimaku:", e); say("Nijimaku: couldn't load captions (" + e.message + "). Try turning on CC, then reload.", 9000); } }
@@ -93,9 +93,9 @@ async function begin() {
 async function build(me, pick, own, other, asr) {
   const pairs = C.pairCues(own, other, pick.lang);
   say("Nijimaku: matching words…", 60000);
-  const reply = await browser.runtime.sendMessage({ type: "align", from: other ? undefined : pick.lang, to: pick.other, ai: S.ai, cues: pairs.map(p => ({ [pick.lang]: p.src.text, [pick.other]: p.tgt ? p.tgt.text : "" })) });
+  const reply = await browser.runtime.sendMessage({ type: "align", meta: facts.meta, words: S.words, from: other ? undefined : pick.lang, to: pick.other, ai: S.ai, cues: pairs.map(p => ({ [pick.lang]: p.src.text, [pick.other]: p.tgt ? p.tgt.text : "" })) });
   if (me !== run || !reply) return;
-  const words = reply.rows;
+  const words = reply.rows; facts.topics = reply.topics;
   units = C.fitUnits(pairs.map((p, i) => ({ start: p.start, end: p.end, lang: pick.lang, other: pick.other, ja: words[i].ja, en: words[i].en, times: C.timeTokens(words[i][pick.lang], p.src, asr, pick.lang) })));
   shown = -2; style();
   if (!other) fill(me, reply.job);
@@ -112,6 +112,7 @@ async function fill(me, job) {
     if (!active()) { await sleep(500); continue; }
     const r = await browser.runtime.sendMessage({ type: "translate", job, rows: upcoming(todo, mine, 3) }).catch(e => ({ state: "error", error: e.message }));
     if (me !== run || units !== mine || !r || r.state === "gone") return;
+    if (r.state === "error" && Date.now() > builtinDown && Date.now() > refusedUntil) { builtinDown = Date.now() + 10 * 60000; return begin(); } // YouTube's is better than none
     if (r.state === "error") { if (tries++ > 2) return; say("Nijimaku: the built-in translator isn't available (" + r.error + "). Trying again in a minute.", 9000); await sleep(61000); continue; }
     if (r.state !== "ready") { if (r.state === "downloading" && !told) { told = true; say("Nijimaku: downloading the built-in translator (about 38 MB, only once)…", 60000); } await sleep(700); continue; }
     if (told) { told = false; say(""); }
@@ -175,16 +176,17 @@ function tick() {
 }
 
 browser.storage.local.get("settings").then(r => { S = nijiLoad(r.settings); begin(); tick(); });
+let wordsTimer; // wait until typing stops
 browser.storage.onChanged.addListener(ch => {
   if (!ch.settings) return;
   const old = S; S = nijiLoad(ch.settings.newValue);
-  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai || old.followCC !== S.followCC || old.translator !== S.translator) begin(); else { style(); shown = -2; }
+  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai || old.followCC !== S.followCC || old.translator !== S.translator) begin(); else if (old.words !== S.words) { clearTimeout(wordsTimer); wordsTimer = setTimeout(begin, 1500); } else { style(); shown = -2; }
 });
 /* Text a user can paste into a bug report: this video's timing around the current moment. No account details. */
 browser.runtime.onMessage.addListener(m => {
   if (m.type !== "report") return undefined;
   if (!facts || !video) return Promise.resolve(null);
-  const now = Math.round(video.currentTime * 1000), near = x => x.end > now - 12000 && x.start < now + 6000, { raw, ...f } = facts;
+  const now = Math.round(video.currentTime * 1000), near = x => x.end > now - 12000 && x.start < now + 6000, { raw, meta, ...f } = facts;
   return Promise.resolve(JSON.stringify({ nijimaku: browser.runtime.getManifest().version, ...f, now, speed: video.playbackRate, offset: S.offset, note,
     captions: raw.filter(near).map(c => [c.start, c.end, c.text, c.marks]), shown: units.filter(near).map(u => [Math.round(u.start), Math.round(u.end), u[u.lang].map((k, i) => (u.times[i] ? k.t + "@" + u.times[i].join("-") : k.t)).join(" "), u[u.other].map(k => k.t).join("")]) }, null, 1));
 });

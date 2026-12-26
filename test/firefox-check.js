@@ -19,6 +19,7 @@ const videos = {
   loose: { tracks: [["ja", "asr", { events: [line(1000, 3000, ["景色", "が", "最高", "です", "ね"], 500), line(8000, 4000, ["景色", "が", "最高", "です", "ね"], 500), line(13000, 4000, ["暗く", "なる", "前に", "急いで", "戻らない", "と"], 500)] }]], tl: { en: { events: [plain(1000, 3000, "The view is amazing"), plain(8000, 4000, "The view is amazing"), plain(13000, 4000, "I need to hurry back before it gets dark")] } } },
   refuseden: { tracks: [["en", "asr", { events: [line(1000, 2000, ["today", " i", " built", " a"], 300), line(2200, 3000, ["huge", " castle"], 400), line(6000, 4000, ["the", " zombie", " broke", " the", " door"], 400)] }]], tl: {} },
   dubbed: { tracks: [["ja", "asr", jaAsr], ["en", "asr", enAsr]], tl: { ja: { events: [plain(1000, 2500, "大きな城を建てよう"), plain(3500, 3000, "今日は川の近く"), plain(7000, 4000, "ゾンビがドアを壊した")] }, en: jaTo } },
+  topic: { title: "I beat the hardest boss in this RPG", category: "Gaming", tracks: [["en", "asr", { events: [line(1000, 3000, ["my", " boss", " opened", " the", " chest"], 400), line(6000, 3000, ["the", " zombie", " is", " sleeping"], 400)] }]], tl: {} },
   none: { tracks: [], tl: {} }, korean: { tracks: [["ko", "asr", jaAsr]], tl: {} }
 };
 const page = id => `<!doctype html><meta charset=utf-8><title>stand-in</title><style>body{margin:0;background:#0f0f0f}#movie_player{position:relative;width:1280px;height:720px;background:linear-gradient(160deg,#79b4e8 55%,#5d9a45 55%)}video{width:100%;height:100%}</style>
@@ -26,12 +27,12 @@ const page = id => `<!doctype html><meta charset=utf-8><title>stand-in</title><s
 const n=8000*30,b=new Uint8Array(44+n).fill(128),d=new DataView(b.buffer),w=(o,s)=>[...s].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
 w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);
 document.querySelector('video').src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));
-let id=${JSON.stringify(id)};const V=${JSON.stringify(Object.fromEntries(Object.entries(videos).map(([k, v]) => [k, v.tracks.map(t => [t[0], t[1]])])))};const p=document.getElementById('movie_player');
+let id=${JSON.stringify(id)};const V=${JSON.stringify(Object.fromEntries(Object.entries(videos).map(([k, v]) => [k, v.tracks.map(t => [t[0], t[1]])])))},META=${JSON.stringify(Object.fromEntries(Object.entries(videos).map(([k, v]) => [k, [v.title, v.category]])))};const p=document.getElementById('movie_player');
 const url=t=>location.origin+'/api/timedtext?v='+id+'&lang='+t[0]+(t[1]?'&kind='+t[1]:'');
-p.getPlayerResponse=()=>({videoDetails:{videoId:id},captions:V[id].length?{playerCaptionsTracklistRenderer:{captionTracks:V[id].map(t=>({languageCode:t[0],kind:t[1]||undefined,baseUrl:url(t)}))}}:undefined});
+p.getPlayerResponse=()=>({videoDetails:{videoId:id,title:META[id][0]},microformat:{playerMicroformatRenderer:{category:META[id][1]}},captions:V[id].length?{playerCaptionsTracklistRenderer:{captionTracks:V[id].map(t=>({languageCode:t[0],kind:t[1]||undefined,baseUrl:url(t)}))}}:undefined});
 p.loadModule=()=>{};window.lang="ja";p.getAvailableAudioTracks=()=>id==="dubbed"?[1,2]:[1];p.getAudioTrack=()=>({getLanguageInfo:()=>({getId:()=>(document.body.dataset.voice||"en")+".4"})});p.setOption=()=>{document.body.dataset.asked=1+(+document.body.dataset.asked||0);const x=new XMLHttpRequest();x.open('GET',url(V[id][0])+'&fmt=json3&pot=TOKEN&c=WEB');x.send()};
 window.go=v=>{id=v;history.pushState({},'','/watch?v='+v);document.dispatchEvent(new CustomEvent('yt-navigate-finish'))};</script>`;
-const log = [], MODEL = process.env.MODEL_DIR; MT = process.env.MT_DIR; let modelHits = 0, mtHits = 0;
+const log = [], MODEL = process.env.MODEL_DIR, MT = process.env.MT_DIR; let modelHits = 0, mtHits = 0;
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, "http://localhost"), g = k => u.searchParams.get(k);
   if (u.pathname === "/watch") { r.setHeader("content-type", "text/html"); return r.end(page(g("v"))); }
@@ -51,6 +52,7 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
   const mj = tmp + "/x/lib/model.js"; fs.writeFileSync(mj, fs.readFileSync(mj, "utf8").replace(/base: "[^"]*"/, `base: "${origin}/model/"`));
   const tj = tmp + "/x/lib/translate.js"; fs.writeFileSync(tj, fs.readFileSync(tj, "utf8").replace(/const BASE = "[^"]*"/, `const BASE = "${origin}/mt/"`));
   const sj = tmp + "/x/settings.js"; fs.writeFileSync(sj, fs.readFileSync(sj, "utf8").replace("https://www.youtube.com/*", "http://localhost/*"));
+  const dj = tmp + "/x/lib/settings.js"; fs.writeFileSync(dj, fs.readFileSync(dj, "utf8").replace('translator: "builtin"', 'translator: "youtube"')); // most checks need fixed translations
   execSync("zip -qr ../x.xpi .", { cwd: tmp + "/x" });
   const o = new ff.Options().addArguments("-headless", "--width=1300", "--height=860").setPreference("media.autoplay.default", 0).setPreference("extensions.webextensions.uuids", JSON.stringify({ "nijimaku@nijimaku.local": "11111111-2222-4333-8444-555555555555" }));
   if (process.env.FIREFOX) o.setBinary(process.env.FIREFOX);
@@ -122,6 +124,14 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
     await d.switchTo().window(watch); await d.sleep(700); s = await state();
     const f = await d.executeScript("const e=document.querySelector('.nj-ja'),c=getComputedStyle(e);return[c.fontFamily,parseFloat(c.fontSize)/parseFloat(getComputedStyle(e.parentElement).fontSize),getComputedStyle(e.querySelector('rt')).display]");
     ok("settings apply live", s.lines[0][0] === "en" && /Noto Serif CJK JP/.test(f[0]) && Math.abs(f[1] - 1.5) < 0.01 && f[2] === "none" && s.scale.every(m => /matrix\(1\.4/.test(m)), [s.lines, f, s.scale]);
+    if (MT) {
+      const conf = (await d.getAllWindowHandles()).find(h => h !== watch), put = async (k, v) => { await d.switchTo().window(conf); await d.executeScript("const e=document.querySelector('[data-k=\"'+arguments[0]+'\"]');e.value=arguments[1];e.dispatchEvent(new Event('input'))", k, v); await d.sleep(400); await d.switchTo().window(watch); };
+      const en = x => (x.lines.find(l => l[0] === "ja") || [])[1] || "", asked = log.length;
+      await put("translator", "builtin"); await d.executeScript("go('topic')"); await seek(1.6); s = await until(x => !x.hidden && /ボス/.test(en(x))); console.log("game video: " + JSON.stringify(s.lines));
+      ok("game video: boss is ボス and chest is チェスト or 宝箱", /ボス/.test(en(s)) && /チェスト|宝箱/.test(en(s)), s.lines); ok("built-in doesn't ask YouTube", !log.slice(asked).some(x => /tlang/.test(x)));
+      await seek(6.6); await put("words", "zombie = アンデッド"); s = await until(x => /アンデッド/.test(en(x)), 12000); ok("my own words are used", /アンデッド/.test(en(s)), s.lines);
+      await d.switchTo().window(conf); await d.sleep(1200); const seen = await d.executeScript("return document.getElementById('topic').textContent"); ok("settings show the topic", /Games/.test(seen), seen); await shot("settings"); await d.switchTo().window(watch);
+    }
     await d.executeScript("document.dispatchEvent(new KeyboardEvent('keydown',{altKey:true,code:'KeyJ',bubbles:true}))"); await d.sleep(500); s = await state(); ok("Alt+J switches off and restores YouTube captions", s.hidden && s.native !== "none", s);
   } finally { await d.quit(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
   console.log(failed ? failed + " FAILED" : "all passed"); process.exit(failed ? 1 : 0);

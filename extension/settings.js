@@ -7,7 +7,7 @@ const DEMO = {
 const fields = [...document.querySelectorAll("[data-k]")], pal = document.getElementById("palette");
 NIJI_DEFAULTS.palette.forEach((c, i) => { const x = document.createElement("input"); x.type = "color"; x.title = "Colour " + (i + 1); x.addEventListener("input", () => { S.palette = S.palette.slice(); S.palette[i] = x.value; save(); }); pal.append(x); });
 function show() {
-  for (const f of fields) { const v = S[f.dataset.k]; if (f.type === "checkbox") f.checked = v; else if (document.activeElement !== f || f.type !== "text") f.value = v; const o = f.parentElement.querySelector("output"); if (o) o.textContent = v; }
+  for (const f of fields) { const v = S[f.dataset.k]; if (f.type === "checkbox") f.checked = v; else if (document.activeElement !== f || !["text", "textarea"].includes(f.type)) f.value = v; const o = f.parentElement.querySelector("output"); if (o) o.textContent = v; }
   [...pal.children].forEach((x, i) => { x.value = S.palette[i]; });
   const p = document.getElementById("preview"), b = document.createElement("div"); b.className = "nj-box"; p.textContent = ""; nijiStyle(p, S);
   for (const l of S.order === "en" ? ["en", "ja"] : ["ja", "en"]) b.append(nijiLine(DEMO[l], l, S.palette));
@@ -19,6 +19,7 @@ document.getElementById("reset").addEventListener("click", () => { S = { ...NIJI
 browser.storage.local.get("settings").then(r => { S = nijiLoad(r.settings); show(); });
 async function aiStatus() {
   const r = await browser.runtime.sendMessage({ type: "ai-status" }).catch(() => null), p = document.getElementById("ai"); if (!r) return;
+  document.getElementById("topic").textContent = r.topics === null ? "The topic of each video is worked out from its title and subtitles." : "Topic of the last video: " + (r.topics.join(", ") || "nothing special") + ".";
   const m = r.mt.find(x => x.state === "downloading"); if (m) { p.textContent = `Downloading the translator: ${m.progress}% (once only).`; return; }
   p.textContent = !S.ai ? "Off. Words are matched with the dictionary only."
     : { ready: "Ready.", loading: "Starting…", downloading: `Downloading: ${r.progress}% of 135 MB (once only).`, error: `Not available right now (${r.error}). Using the dictionary.` }[r.state] || "Downloads a 135 MB model once, then runs on this computer. Starts with your next video.";

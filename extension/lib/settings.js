@@ -2,7 +2,7 @@
 var NIJI_DEFAULTS = {
   enabled: true, order: "auto", furigana: true, colours: "all", grow: 45, bold: true,
   jaFont: "Noto Sans CJK JP", enFont: "Noto Sans", jaSize: 100, enSize: 85, weight: 600,
-  background: 60, outline: true, bottom: 6, offset: 0, preferHuman: true, pauseOnHover: false, ai: true, followCC: true, translator: "auto",
+  background: 60, outline: true, bottom: 6, offset: 0, preferHuman: true, pauseOnHover: false, ai: true, followCC: true, translator: "builtin", words: "",
   palette: ["#ff79c6", "#5ad1ff", "#ffd95a", "#7dea8b", "#ff9d5c", "#b79bff", "#4fe0c6", "#ff8080"], plain: "#ffffff"
 };
 function nijiStyle(el, s) {
@@ -36,6 +36,7 @@ function nijiLine(tokens, lang, palette) {
 /* Settings saved by 1.1 and older hold every value; move the old default sizes along. */
 function nijiLoad(saved) {
   const s = { ...NIJI_DEFAULTS, ...(saved || {}) };
+  if (s.translator === "auto") s.translator = "builtin"; // 1.3 asked YouTube first, which knows nothing about the topic
   if (saved && saved.followCC === undefined) {
     if (saved.grow === 14 || saved.grow === 18) s.grow = NIJI_DEFAULTS.grow;
     s.offset = -s.offset; // the slider used to run the other way

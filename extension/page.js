@@ -28,10 +28,15 @@ function voice() {
 let lastVoice = "";
 setInterval(() => { const v = voice(); if (v !== lastVoice) { lastVoice = v; send({ type: "voice", voice: v }); } }, 1500);
 
+/* What the video says about itself; only used on this computer, to work out the topic. */
+function about(r) {
+  const d = r.videoDetails, m = r.microformat && r.microformat.playerMicroformatRenderer;
+  return { title: String(d.title || ""), tags: (d.keywords || []).slice(0, 40).map(String), about: String(d.shortDescription || "").slice(0, 600), category: String((m && m.category) || "") };
+}
 function info() {
   const r = response(), id = r && r.videoDetails && r.videoDetails.videoId; if (!id) return null;
   const list = r.captions && r.captions.playerCaptionsTracklistRenderer;
-  return { id, live: !!r.videoDetails.isLive, voice: voice(), tracks: ((list && list.captionTracks) || []).map(t => ({ lang: t.languageCode, kind: t.kind || "", url: t.baseUrl })) };
+  return { id, live: !!r.videoDetails.isLive, voice: voice(), meta: about(r), tracks: ((list && list.captionTracks) || []).map(t => ({ lang: t.languageCode, kind: t.kind || "", url: t.baseUrl })) };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
