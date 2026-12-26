@@ -17,6 +17,8 @@ const videos = {
   refused: { tracks: [["ja", "asr", jaAsr]], tl: {} },
   evil: { tracks: [["en", "", evil]], tl: { ja: { events: [plain(1000, 9000, "<i>回路</i>")] } } },
   loose: { tracks: [["ja", "asr", { events: [line(1000, 3000, ["景色", "が", "最高", "です", "ね"], 500), line(8000, 4000, ["景色", "が", "最高", "です", "ね"], 500), line(13000, 4000, ["暗く", "なる", "前に", "急いで", "戻らない", "と"], 500)] }]], tl: { en: { events: [plain(1000, 3000, "The view is amazing"), plain(8000, 4000, "The view is amazing"), plain(13000, 4000, "I need to hurry back before it gets dark")] } } },
+  refuseden: { tracks: [["en", "asr", { events: [line(1000, 2000, ["today", " i", " built", " a"], 300), line(2200, 3000, ["huge", " castle"], 400), line(6000, 4000, ["the", " zombie", " broke", " the", " door"], 400)] }]], tl: {} },
+  dubbed: { tracks: [["ja", "asr", jaAsr], ["en", "asr", enAsr]], tl: { ja: { events: [plain(1000, 2500, "大きな城を建てよう"), plain(3500, 3000, "今日は川の近く"), plain(7000, 4000, "ゾンビがドアを壊した")] }, en: jaTo } },
   none: { tracks: [], tl: {} }, korean: { tracks: [["ko", "asr", jaAsr]], tl: {} }
 };
 const page = id => `<!doctype html><meta charset=utf-8><title>stand-in</title><style>body{margin:0;background:#0f0f0f}#movie_player{position:relative;width:1280px;height:720px;background:linear-gradient(160deg,#79b4e8 55%,#5d9a45 55%)}video{width:100%;height:100%}</style>
@@ -27,13 +29,14 @@ document.querySelector('video').src=URL.createObjectURL(new Blob([b],{type:'audi
 let id=${JSON.stringify(id)};const V=${JSON.stringify(Object.fromEntries(Object.entries(videos).map(([k, v]) => [k, v.tracks.map(t => [t[0], t[1]])])))};const p=document.getElementById('movie_player');
 const url=t=>location.origin+'/api/timedtext?v='+id+'&lang='+t[0]+(t[1]?'&kind='+t[1]:'');
 p.getPlayerResponse=()=>({videoDetails:{videoId:id},captions:V[id].length?{playerCaptionsTracklistRenderer:{captionTracks:V[id].map(t=>({languageCode:t[0],kind:t[1]||undefined,baseUrl:url(t)}))}}:undefined});
-p.loadModule=()=>{};p.setOption=()=>{document.body.dataset.asked=1+(+document.body.dataset.asked||0);const x=new XMLHttpRequest();x.open('GET',url(V[id][0])+'&fmt=json3&pot=TOKEN&c=WEB');x.send()};
+p.loadModule=()=>{};window.lang="ja";p.getAvailableAudioTracks=()=>id==="dubbed"?[1,2]:[1];p.getAudioTrack=()=>({getLanguageInfo:()=>({getId:()=>(document.body.dataset.voice||"en")+".4"})});p.setOption=()=>{document.body.dataset.asked=1+(+document.body.dataset.asked||0);const x=new XMLHttpRequest();x.open('GET',url(V[id][0])+'&fmt=json3&pot=TOKEN&c=WEB');x.send()};
 window.go=v=>{id=v;history.pushState({},'','/watch?v='+v);document.dispatchEvent(new CustomEvent('yt-navigate-finish'))};</script>`;
-const log = [], MODEL = process.env.MODEL_DIR; let modelHits = 0;
+const log = [], MODEL = process.env.MODEL_DIR; MT = process.env.MT_DIR; let modelHits = 0, mtHits = 0;
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, "http://localhost"), g = k => u.searchParams.get(k);
   if (u.pathname === "/watch") { r.setHeader("content-type", "text/html"); return r.end(page(g("v"))); }
   if (u.pathname.startsWith("/model/") && MODEL) { modelHits++; r.setHeader("access-control-allow-origin", "*"); return fs.createReadStream(path.join(MODEL, path.normalize(u.pathname.slice(6)))).pipe(r); }
+  if (u.pathname.startsWith("/mt/") && MT) { mtHits++; r.setHeader("access-control-allow-origin", "*"); return fs.createReadStream(path.join(MT, path.normalize(u.pathname.slice(3)))).pipe(r); }
   if (u.pathname !== "/api/timedtext") { r.statusCode = 404; return r.end(); }
   log.push(u.search); if (g("pot") !== "TOKEN") return r.end(""); // what YouTube does without a token
   const v = videos[g("v")];
@@ -46,6 +49,8 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "niji-")); fs.cpSync(ext, tmp + "/x", { recursive: true });
   fs.writeFileSync(tmp + "/x/manifest.json", fs.readFileSync(ext + "/manifest.json", "utf8").replaceAll("https://www.youtube.com/*", "http://localhost/*").replace('"icons"', '"web_accessible_resources": ["settings.html"], "icons"'));
   const mj = tmp + "/x/lib/model.js"; fs.writeFileSync(mj, fs.readFileSync(mj, "utf8").replace(/base: "[^"]*"/, `base: "${origin}/model/"`));
+  const tj = tmp + "/x/lib/translate.js"; fs.writeFileSync(tj, fs.readFileSync(tj, "utf8").replace(/const BASE = "[^"]*"/, `const BASE = "${origin}/mt/"`));
+  const sj = tmp + "/x/settings.js"; fs.writeFileSync(sj, fs.readFileSync(sj, "utf8").replace("https://www.youtube.com/*", "http://localhost/*"));
   execSync("zip -qr ../x.xpi .", { cwd: tmp + "/x" });
   const o = new ff.Options().addArguments("-headless", "--width=1300", "--height=860").setPreference("media.autoplay.default", 0).setPreference("extensions.webextensions.uuids", JSON.stringify({ "nijimaku@nijimaku.local": "11111111-2222-4333-8444-555555555555" }));
   if (process.env.FIREFOX) o.setBinary(process.env.FIREFOX);
@@ -88,6 +93,8 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
     await d.actions().move({ origin: await d.findElement(By.css('.nj-ja .nj-w[data-i="0"]')) }).perform(); await d.sleep(150);
     ok("pointing at a word shows its meaning", /zombie/.test(await d.executeScript("return document.querySelector('.nj-tip').hidden?'':document.querySelector('.nj-tip').textContent")));
 
+    await d.executeScript("go('dubbed')"); await seek(2.3); s = await until(x => x.lines.length && x.lines[0][0] === "en"); ok("dubbed video follows the English voice", s.lines && s.lines[0][0] === "en", s.lines);
+    await d.executeScript("document.body.dataset.voice='ja'"); s = await until(x => !x.hidden && x.lines.length && x.lines[0][0] === "ja", 6000); ok("and switches when the voice changes", s.lines && s.lines[0][0] === "ja", s.lines);
     if (MODEL) {
       t0 = Date.now(); await d.executeScript("go('loose')"); await seek(1.2); await until(x => x.lines.length && /view/.test(x.lines[1] && x.lines[1][1]));
       for (let i = 0; i < 40; i++) { await seek(8.2); s = await state(); if (String(s.on) === "景色,view") break; await seek(6); await d.sleep(700); }
@@ -98,10 +105,19 @@ let failed = 0; const ok = (name, pass, extra) => { if (!pass) failed++; console
     await d.executeScript("go('evil')"); await seek(1.5); s = await until(x => x.lines.length && /circuit/.test(x.lines[0][1])); ok("caption text can't inject code", s.img === 0 && !s.hacked && s.lines[0][1].includes("<b>"), s);
     await d.executeScript("go('none')"); s = await until(x => /no captions/.test(x.note)); ok("says when there are no captions", /no captions/.test(s.note), s.note);
     await d.executeScript("go('korean')"); s = await until(x => /isn't in/.test(x.note)); ok("says when language isn't supported", /isn't in/.test(s.note), s.note);
-    await d.executeScript("go('refused')"); await seek(1.7); s = await until(x => !x.hidden && x.lines.length === 1, 6000); ok("still shows Japanese if translation is refused", s.lines && s.lines.length === 1 && s.lines[0][0] === "ja" && String(s.on) === "回路", s); s = await until(x => /wouldn't translate/.test(x.note)); ok("and says why", /wouldn't translate/.test(s.note), s.note);
+    await d.executeScript("go('refused')"); await seek(1.7); s = await until(x => !x.hidden && x.lines.length === 1, 6000); ok("still shows Japanese if YouTube refuses to translate", s.lines && s.lines.length === 1 && s.lines[0][0] === "ja" && String(s.on) === "回路", s);
+    if (MT) {
+      t0 = Date.now(); s = await until(x => x.lines.length === 2); console.log("built-in translation shown after " + (Date.now() - t0) + " ms: " + JSON.stringify(s.lines)); ok("built-in Japanese to English", s.lines.length === 2 && /circuit/i.test(s.lines[1][1]) && s.on.some(x => /circuit/i.test(x)), s);
+      const asked = log.length; await d.executeScript("go('refuseden')"); await seek(1.7); s = await until(x => !x.hidden && x.lines.length === 2 && x.lines[0][0] === "en"); console.log("built-in: " + JSON.stringify(s.lines));
+      ok("built-in English to Japanese, whole phrase", s.lines.length === 2 && s.lines[0][1] === "today i built a huge castle" && /城/.test(s.lines[1][1]), s);
+      ok("doesn't keep asking YouTube after a refusal", !log.slice(asked).some(x => /tlang/.test(x)), log.slice(asked));
+      await seek(2.7); s = await state(); ok("castle lights up 城", s.on.includes("castle") && s.on.some(x => /城/.test(x)), s.on); await shot("built-in");
+    } else { s = await until(x => /isn't available/.test(x.note)); ok("and says why", /isn't available/.test(s.note), s.note); }
 
     await d.executeScript("go('autoja')"); await seek(1.7); await until(x => x.lines.length === 2);
-    const watch = await d.getWindowHandle(); await d.switchTo().newWindow("tab"); await d.get(origin + "/watch?v=none"); await d.executeScript("location.href='moz-extension://11111111-2222-4333-8444-555555555555/settings.html'"); await d.sleep(900); await shot("settings"); ok("settings fit the popup", await d.executeScript("const w=document.body.getBoundingClientRect().right;return [...document.querySelectorAll('fieldset,input,select')].every(e=>e.getBoundingClientRect().right<=w)"));
+    const watch = await d.getWindowHandle(); await d.switchTo().newWindow("tab"); await d.get(origin + "/watch?v=none"); await d.executeScript("location.href='moz-extension://11111111-2222-4333-8444-555555555555/settings.html'"); await d.sleep(900); await shot("settings"); await d.findElement(By.id("report")).click(); await d.sleep(600);
+    const [label, rep] = await d.executeScript("return [document.getElementById('report').textContent,document.getElementById('reporttext').value]"); const R = JSON.parse(rep || "{}");
+    ok("report is copied with this video's timing", /Copied/.test(label) && R.v === "autoja" && R.wordTimes === "own" && /回路@1500/.test(JSON.stringify(R.shown)) && R.captions.length > 0, [label, rep]); ok("settings fit the popup", await d.executeScript("const w=document.body.getBoundingClientRect().right;return [...document.querySelectorAll('fieldset,input,select')].every(e=>e.getBoundingClientRect().right<=w)"));
     await d.executeScript(`const set=(k,v)=>{const e=document.querySelector('[data-k="'+k+'"]');if(e.type==='checkbox')e.checked=v;else e.value=v;e.dispatchEvent(new Event('input'))};set('jaSize',150);set('jaFont','Noto Serif CJK JP');set('furigana',false);set('order','en');set('grow',40)`); await d.sleep(500);
     await d.switchTo().window(watch); await d.sleep(700); s = await state();
     const f = await d.executeScript("const e=document.querySelector('.nj-ja'),c=getComputedStyle(e);return[c.fontFamily,parseFloat(c.fontSize)/parseFloat(getComputedStyle(e.parentElement).fontSize),getComputedStyle(e.querySelector('rt')).display]");

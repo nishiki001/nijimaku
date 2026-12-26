@@ -28,9 +28,11 @@
 <label>Highlight earlier / later (ms) <input type="range" min="-3000" max="3000" step="100" data-k="offset"><output></output></label>
 <label>Follow YouTube's CC button <input type="checkbox" data-k="followCC"></label>
 <label>Pause while pointing at subtitles <input type="checkbox" data-k="pauseOnHover"></label>
+<label>Translation <select data-k="translator"><option value="auto">YouTube's, or built-in if refused</option><option value="builtin">Always built-in</option></select></label>
 <label>Use human translations when there are any <input type="checkbox" data-k="preferHuman"></label>
 </fieldset>
-<button type="button" id="reset">Reset everything</button>
+<button type="button" id="report">Copy report for this video</button> <button type="button" id="reset">Reset everything</button>
+<textarea id="reporttext" rows="6" readonly hidden></textarea>
 </form>
 <p>YouTube's CC button (or the C key) turns subtitles on and off. Alt+, and Alt+. move the highlight earlier or later. Point at a word for its meaning.</p>
 <datalist id="fonts"><option>Noto Sans CJK JP</option><option>Noto Serif CJK JP</option><option>Noto Sans</option><option>Noto Serif</option><option>IPAexGothic</option><option>IPAexMincho</option><option>M PLUS Rounded 1c</option><option>Kosugi Maru</option><option>Zen Maru Gothic</option><option>Inter</option><option>Ubuntu</option><option>DejaVu Sans</option><option>Liberation Sans</option><option>Comic Neue</option></datalist>

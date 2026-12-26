@@ -5,4 +5,5 @@ fieldset { min-width: 0; border: 0; border-top: 1px solid #34343d; margin: 0 0 8
 label { display: flex; align-items: center; gap: 8px; margin: 7px 0; justify-content: space-between; } label input[type=range] { margin-left: auto; width: 140px; } output { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
 input:not([type]), input[list], select { width: 180px; box-sizing: border-box; padding: 5px; background: #26262e; color: #eee; border: 1px solid #45454f; border-radius: 6px; }
 #palette { display: flex; gap: 6px; } #palette input { flex: 1 1 0; width: 0; min-width: 0; height: 28px; padding: 0; border: 0; background: none; }
+textarea { width: 100%; box-sizing: border-box; margin-top: 8px; background: #26262e; color: #eee; border: 1px solid #45454f; border-radius: 6px; font: 11px monospace; }
 button { padding: 7px 12px; background: #2d2d36; color: #eee; border: 1px solid #45454f; border-radius: 6px; } p { color: #aaa; }

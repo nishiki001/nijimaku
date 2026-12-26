@@ -31,6 +31,7 @@ const spanEnd = (t0, t1, chars, lang) => Math.min(t1, t0 + pace(lang) * Math.max
 
 const overlap = (a, b) => Math.min(a.end, b.end) - Math.max(a.start, b.start);
 function join(cues, sep) {
+  if (cues.length === 1 && cues[0].exact === false) return cues[0];
   let text = ""; const marks = [];
   for (const c of cues) {
     if (text) text += sep;
@@ -126,17 +127,63 @@ function fitUnits(units) {
   return units;
 }
 
-/* tracks: [{lang, kind, url, name}] -> what to load */
-function choose(tracks, preferHuman) {
-  const is = l => t => (t.lang || "").toLowerCase().split("-")[0] === l, asr = tracks.find(t => t.kind === "asr");
-  const human = l => tracks.find(t => t.kind !== "asr" && is(l)(t));
-  let lang = asr && ["ja", "en"].find(l => is(l)(asr));
-  if (!lang) lang = asr ? null : human("ja") ? "ja" : human("en") ? "en" : null;
-  if (!lang) return null;
-  const other = lang === "ja" ? "en" : "ja", own = human(lang) || asr;
-  return { lang, other, own, asr: asr && own !== asr ? asr : null, otherHuman: preferHuman ? human(other) || null : null };
+/* Hand-made English lines are often one sentence cut in two; put it back together before translating. */
+function mergeLines(cues, lang) {
+  if (lang !== "en" || cues.some(c => c.marks)) return cues;
+  const out = [];
+  for (const c of cues) {
+    const p = out[out.length - 1];
+    if (p && !/[.!?…"\])]$/.test(p.text) && /^[a-z]/.test(c.text) && c.start - p.end < 400 && c.end - p.start < 8000 && p.text.length + c.text.length < 100) out[out.length - 1] = join([p, c], " ");
+    else out.push(c);
+  }
+  return out;
 }
 
-const api = { parse, pairCues, timeTokens, unitsOf, fitUnits, choose };
+/* Auto-captions break lines wherever they run out of room. Regroup the words by
+ * the speaker's own pauses, so each line is a phrase that makes sense to translate. */
+function resegment(cues, lang) {
+  if (!cues.some(c => c.marks)) return mergeLines(cues, lang);
+  const words = [];
+  for (const c of cues) {
+    const m = (c.marks || [[0, c.start]]).slice(); if (m[0][0] > 0) m[0] = [0, m[0][1]];
+    m.forEach(([p, t], i) => { const text = c.text.slice(p, m[i + 1] ? m[i + 1][0] : undefined).trim(); if (text) words.push({ text, t, stop: c.end, solo: /^[\[(［（].*[\])］）]$/.test(c.text) }); });
+  }
+  words.sort((a, b) => a.t - b.t);
+  words.forEach((w, i) => { const n = words[i + 1]; w.end = spanEnd(w.t, n ? Math.max(n.t, w.t + 1) : Math.max(w.stop, w.t + 700), w.text.length, lang); w.gap = n ? n.t - w.end : Infinity; });
+  const sep = lang === "ja" ? "" : " ", size = l => l.reduce((n, w) => n + w.text.length + sep.length, 0), limit = lang === "ja" ? 32 : 78, out = [];
+  const START = /^(and|but|so|because|then|when|if|that|which|or|while)$/i, END = /(て|で|けど|から|ので|が|は|を|に|ね|よ|と|も|です|ます|た)$/;
+  const cut = l => {
+    if (size(l) <= limit && l[l.length - 1].t - l[0].t < 9000 || l.length < 4) return out.push(l);
+    let best = 1, top = -1;
+    for (let k = 1; k < l.length; k++) {
+      const p = size(l.slice(0, k)) / size(l); if (p < 0.2 || p > 0.8) continue;
+      const s = Math.min(1.5, (l[k].t - l[k - 1].t) / 1000) + (lang === "ja" ? END.test(l[k - 1].text) : START.test(l[k].text)) * 0.35 + /[,、]$/.test(l[k - 1].text) * 0.6 + 0.5 * (1 - Math.abs(p - 0.5) * 2);
+      if (s > top) { top = s; best = k; }
+    }
+    cut(l.slice(0, best)); cut(l.slice(best));
+  };
+  let run = [];
+  words.forEach((w, i) => { run.push(w); if (w.gap > 450 || /[.?!。？！]$/.test(w.text) || w.solo !== (words[i + 1] || {}).solo) { cut(run); run = []; } });
+  if (run.length) cut(run);
+  return out.map((l, i) => {
+    let text = ""; const marks = l.map(w => { if (text) text += sep; const at = text.length; text += w.text; return [at, w.t]; }), end = l[l.length - 1].end, next = out[i + 1];
+    return { start: l[0].t, end: Math.min(end + 500, next ? Math.max(next[0].t, l[0].t + 1) : Infinity), text, marks };
+  });
+}
+
+/* tracks: [{lang, kind, url, name}] -> what to load */
+function choose(tracks, preferHuman, voice) {
+  const base = t => (t.lang || "").toLowerCase().split("-")[0], ok = l => l === "ja" || l === "en";
+  const human = l => tracks.find(t => t.kind !== "asr" && base(t) === l), spoken = tracks.filter(t => t.kind === "asr");
+  // dubbed videos have several voices, each with its own auto-captions: follow the voice being played
+  let asr = voice ? spoken.find(t => base(t) === voice) : spoken[0], dub = false;
+  if (!asr && voice && !human(voice) && spoken.length) { asr = spoken[0]; dub = base(asr) !== voice; }
+  const lang = asr ? base(asr) : voice && human(voice) ? voice : human("ja") ? "ja" : "en";
+  if (!ok(lang) || (!asr && !human(lang))) return null;
+  const other = lang === "ja" ? "en" : "ja", own = human(lang) || asr;
+  return { lang, other, own, asr: asr && own !== asr ? asr : null, otherHuman: preferHuman ? human(other) || null : null, dub };
+}
+
+const api = { parse, pairCues, timeTokens, unitsOf, fitUnits, resegment, choose };
 if (typeof module !== "undefined") module.exports = api; else root.NijiCaptions = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

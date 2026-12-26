@@ -7,6 +7,10 @@
   See `vendor/kuromoji-LICENSE.txt` and `vendor/kuromoji-NOTICE.md`.
 
 - `vendor/onnxruntime/`: **ONNX Runtime Web**, MIT License, Copyright (c) Microsoft Corporation.
+- `vendor/bergamot/`: **Bergamot Translator** 0.4.9 (`@browsermt/bergamot-translator`), Mozilla Public License 2.0.
+  Source: https://github.com/browsermt/bergamot-translator
+- Downloaded on first use, not bundled: **Firefox translation models** (en-ja, ja-en) by Mozilla,
+  https://github.com/mozilla/translations
 - Downloaded on first use, not bundled: **distiluse-base-multilingual-cased-v2** by sentence-transformers, Apache License 2.0
   (ONNX version by Xenova, https://huggingface.co/Xenova/distiluse-base-multilingual-cased-v2).
 

@@ -11,17 +11,18 @@ both grow while they are being spoken. Free, open source, no account, no limits.
 
 ## Install
 
-**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.2.0.zip`.
+**To try it:** open `about:debugging#/runtime/this-firefox`, click *Load Temporary Add-on* and pick `nijimaku-1.3.0.zip`.
 Firefox forgets it when it closes.
 
 **To keep it:** regular Firefox only keeps add-ons signed by Mozilla. Signing is free: at
-https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.2.0.zip`,
+https://addons.mozilla.org/developers/addon/submit/distribution choose *On your own*, upload `nijimaku-1.3.0.zip`,
 then open the signed `.xpi` you get back in Firefox. (Firefox ESR and Developer Edition can skip this: set
 `xpinstall.signatures.required` to `false` in `about:config`.)
 
 ## How it works
 
-1. `page.js` downloads the captions YouTube's player uses, plus a second language: human-made if there is one, otherwise YouTube's machine translation.
+1. `page.js` downloads the captions YouTube's player uses, plus a second language: human-made if there is one, otherwise YouTube's machine translation, and if YouTube refuses that (it often does), a built-in translator.
+   On dubbed videos it follows the voice you are listening to.
 2. `lib/captions.js` lines up the two tracks. Word timing comes from YouTube's auto-captions; without them it is estimated from word length.
 3. `lib/align.js` splits the Japanese with kuromoji and matches words using JMdict, katakana sound-alikes, numbers, and
    words that keep appearing together in the video.
@@ -29,7 +30,14 @@ then open the signed `.xpi` you get back in Firefox. (Firefox ESR and Developer 
    downloaded once (135 MB, from Hugging Face, checksum verified) and runs in your browser. You can switch it off in the settings.
 5. `content.js` draws the overlay.
 
-It contacts YouTube, plus Hugging Face for that one download. What you watch is not sent to anyone else.
+The built-in translator (`lib/translate.js`) uses Mozilla's Firefox translation models. Each direction is one download of about 38 MB.
+Auto-captions are regrouped at the speaker's pauses first, so it translates whole phrases.
+
+It contacts YouTube, plus Hugging Face and Mozilla's model storage for those downloads. What you watch is not sent to anyone else.
+
+## Reporting a problem
+
+When timing or matching looks wrong, open the settings and press *Copy report for this video* at that moment, then paste it into an issue.
 
 ## Limits
 

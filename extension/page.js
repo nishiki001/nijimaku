@@ -21,10 +21,17 @@ window.fetch = function (input) { note(input && input.url ? input.url : input); 
 const player = () => document.getElementById("movie_player");
 const response = () => { try { return player().getPlayerResponse() || null; } catch (e) { return null; } };
 
+/* Language of the voice being played, "" if the video has only one. */
+function voice() {
+  try { const all = player().getAvailableAudioTracks(); if (!all || all.length < 2) return ""; return String(player().getAudioTrack().getLanguageInfo().getId()).toLowerCase().split(/[.-]/)[0].replace("und", ""); } catch (e) { return ""; }
+}
+let lastVoice = "";
+setInterval(() => { const v = voice(); if (v !== lastVoice) { lastVoice = v; send({ type: "voice", voice: v }); } }, 1500);
+
 function info() {
   const r = response(), id = r && r.videoDetails && r.videoDetails.videoId; if (!id) return null;
   const list = r.captions && r.captions.playerCaptionsTracklistRenderer;
-  return { id, live: !!r.videoDetails.isLive, tracks: ((list && list.captionTracks) || []).map(t => ({ lang: t.languageCode, kind: t.kind || "", url: t.baseUrl })) };
+  return { id, live: !!r.videoDetails.isLive, voice: voice(), tracks: ((list && list.captionTracks) || []).map(t => ({ lang: t.languageCode, kind: t.kind || "", url: t.baseUrl })) };
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -44,7 +51,7 @@ async function load(id, track, translate) {
   url.searchParams.set("fmt", "json3"); url.searchParams.set("nj", "1");
   if (translate) url.searchParams.set("tlang", translate);
   let why = "";
-  for (const wait of [0, 1500, 4000, 9000]) {
+  for (const wait of translate ? [0] : [0, 1500, 4000, 9000]) { // refused translations stay refused
     if (wait) await sleep(wait);
     const r = await realFetch.call(window, url.href, { credentials: "same-origin" });
     if (r.ok) { const t = await r.text(); if (t) return JSON.parse(t); why = "empty reply"; } else why = "error " + r.status;

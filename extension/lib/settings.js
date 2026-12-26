@@ -2,7 +2,7 @@
 var NIJI_DEFAULTS = {
   enabled: true, order: "auto", furigana: true, colours: "all", grow: 45, bold: true,
   jaFont: "Noto Sans CJK JP", enFont: "Noto Sans", jaSize: 100, enSize: 85, weight: 600,
-  background: 60, outline: true, bottom: 6, offset: 0, preferHuman: true, pauseOnHover: false, ai: true, followCC: true,
+  background: 60, outline: true, bottom: 6, offset: 0, preferHuman: true, pauseOnHover: false, ai: true, followCC: true, translator: "auto",
   palette: ["#ff79c6", "#5ad1ff", "#ffd95a", "#7dea8b", "#ff9d5c", "#b79bff", "#4fe0c6", "#ff8080"], plain: "#ffffff"
 };
 function nijiStyle(el, s) {

@@ -10,6 +10,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 window.addEventListener("message", e => {
   const m = e.data; if (e.source !== window || !m || m.tag !== "nijimaku" || m.from !== "page") return;
   if (m.type === "info" && askedInfo) { askedInfo(m.info); askedInfo = null; }
+  if (m.type === "voice") { if (facts && m.voice && m.voice !== facts.voice && current) begin(); }
   if (m.type === "loaded" && waiting[m.key]) { const [ok, no] = waiting[m.key]; delete waiting[m.key]; m.error ? no(new Error(m.error)) : ok(m.json); }
 });
 const getInfo = () => new Promise(r => { askedInfo = r; send({ type: "info" }); setTimeout(() => { if (askedInfo === r) { askedInfo = null; r(null); } }, 1000); });
@@ -57,6 +58,7 @@ function hover(e) {
   tip.hidden = false;
 }
 
+let refusedUntil = 0, facts = null;
 async function begin() {
   const me = ++run; units = []; shown = -1; current = null; if (box) box.querySelector(".nj-box").hidden = true; say(""); style();
   cc = ccOn(); if (!active() || location.pathname !== "/watch") return;
@@ -68,31 +70,53 @@ async function begin() {
   if (info.live) return say("Nijimaku: livestreams don't have captions to match yet.");
   if (!info.tracks.length) return say("Nijimaku: this video has no captions.");
   cc = ccOn(); if (!active()) return;
-  const pick = C.choose(info.tracks, S.preferHuman);
+  const pick = C.choose(info.tracks, S.preferHuman, info.voice);
   if (!pick) return say("Nijimaku: this video isn't in Japanese or English.");
   try {
     say("Nijimaku: loading subtitles…", 60000);
     const own = C.parse(await load(info.id, pick.own)); if (me !== run) return;
     if (!own.length) return say("Nijimaku: the caption file was empty.");
-    let other = null, asr = null;
-    const second = load(info.id, pick.otherHuman || pick.own, pick.otherHuman ? null : pick.other).then(C.parse).catch(() => null);
+    let other = null, asr = null, how = "human";
     if (pick.asr) try { asr = C.unitsOf(C.parse(await load(info.id, pick.asr)), pick.lang); } catch (e) { /* timing falls back to word length */ }
-    const quick = await Promise.race([second, sleep(1200).then(() => "slow")]);
-    if (quick === "slow") { await build(me, pick, own, null, asr); if (me === run) say("Nijimaku: waiting for YouTube's translation…", 60000); }
-    other = await second; if (me !== run) return;
-    if (other || quick !== "slow") await build(me, pick, own, other, asr);
-    if (me === run) say(other ? "" : "Nijimaku: YouTube wouldn't translate this one right now. Reload in a few minutes to try again.", 9000);
+    if (pick.otherHuman) other = await load(info.id, pick.otherHuman).then(C.parse).catch(() => null);
+    if (!other && S.translator === "auto" && Date.now() > refusedUntil) {
+      how = "youtube"; other = await Promise.race([load(info.id, pick.own, pick.other).then(C.parse).catch(() => null), sleep(4000).then(() => null)]);
+      if (!other) refusedUntil = Date.now() + 20 * 60000; // YouTube limits these; don't keep asking
+    }
+    if (me !== run) return;
+    if (!other || !other.length) { how = "built-in"; other = null; }
+    facts = { v: info.id, voice: info.voice, tracks: info.tracks.map(t => t.lang + (t.kind ? "/" + t.kind : "")), source: pick.own.lang + "/" + (pick.own.kind || "human"), translation: how, dub: pick.dub, wordTimes: own.some(c => c.marks) ? "own" : asr ? "auto-captions, " + asr.length + " words" : "estimated", raw: own };
+    await build(me, pick, other ? own : C.resegment(own, pick.lang), other, asr); if (me !== run) return;
+    say(pick.dub ? "Nijimaku: you're hearing a dubbed voice, so words can't be timed to it. Pick the original under the gear, Audio track." : "", 9000);
   } catch (e) { if (me === run) { console.warn("Nijimaku:", e); say("Nijimaku: couldn't load captions (" + e.message + "). Try turning on CC, then reload.", 9000); } }
 }
 async function build(me, pick, own, other, asr) {
   const pairs = C.pairCues(own, other, pick.lang);
   say("Nijimaku: matching words…", 60000);
-  const reply = await browser.runtime.sendMessage({ type: "align", cues: pairs.map(p => ({ [pick.lang]: p.src.text, [pick.other]: p.tgt ? p.tgt.text : "" })) });
+  const reply = await browser.runtime.sendMessage({ type: "align", from: other ? undefined : pick.lang, to: pick.other, ai: S.ai, cues: pairs.map(p => ({ [pick.lang]: p.src.text, [pick.other]: p.tgt ? p.tgt.text : "" })) });
   if (me !== run || !reply) return;
   const words = reply.rows;
   units = C.fitUnits(pairs.map((p, i) => ({ start: p.start, end: p.end, lang: pick.lang, other: pick.other, ja: words[i].ja, en: words[i].en, times: C.timeTokens(words[i][pick.lang], p.src, asr, pick.lang) })));
   shown = -2; style();
-  if (other && S.ai) improve(me, reply.job);
+  if (!other) fill(me, reply.job);
+  if (S.ai) improve(me, reply.job);
+}
+/* next few rows to work on: from the playhead on, then whatever is left before it */
+function upcoming(rows, mine, n) {
+  const now = video.currentTime * 1000, next = [...rows].sort((a, b) => a - b); let k = next.findIndex(i => mine[i].end > now); if (k < 0) k = 0; return next.slice(k, k + n);
+}
+/* Translate on this computer, staying ahead of the video. */
+async function fill(me, job) {
+  const mine = units, todo = new Set(mine.map((_, i) => i)); let told = false, tries = 0;
+  while (me === run && units === mine && todo.size) {
+    if (!active()) { await sleep(500); continue; }
+    const r = await browser.runtime.sendMessage({ type: "translate", job, rows: upcoming(todo, mine, 3) }).catch(e => ({ state: "error", error: e.message }));
+    if (me !== run || units !== mine || !r || r.state === "gone") return;
+    if (r.state === "error") { if (tries++ > 2) return; say("Nijimaku: the built-in translator isn't available (" + r.error + "). Trying again in a minute.", 9000); await sleep(61000); continue; }
+    if (r.state !== "ready") { if (r.state === "downloading" && !told) { told = true; say("Nijimaku: downloading the built-in translator (about 38 MB, only once)…", 60000); } await sleep(700); continue; }
+    if (told) { told = false; say(""); }
+    for (const x of r.rows) { todo.delete(x.i); const u = mine[x.i]; u.ja = x.ja; u.en = x.en; u.ai = x.ai; u.filled = true; if (x.i === shown) shown = -2; }
+  }
 }
 /* Ask for AI matches a few lines at a time, starting where the video is now.
  * A line already on screen keeps its colours. */
@@ -100,9 +124,10 @@ async function improve(me, job) {
   const mine = units, todo = new Set(mine.map((_, i) => i)); let told = false;
   while (me === run && units === mine && todo.size && S.ai) {
     if (!active()) { await sleep(500); continue; }
-    const now = video.currentTime * 1000 + S.offset, next = [...todo].sort((a, b) => a - b);
-    let k = next.findIndex(i => mine[i].start > now); if (k < 0) k = 0;
-    const r = await browser.runtime.sendMessage({ type: "refine", job, rows: next.slice(k, k + 4) }).catch(() => null);
+    for (const i of todo) if (mine[i].ai) todo.delete(i);
+    const ready = [...todo].filter(i => i !== shown && (mine[i].ja.length && mine[i].en.length || mine[i].filled)); // the rest are on screen or still being translated
+    if (!ready.length) { await sleep(700); continue; }
+    const r = await browser.runtime.sendMessage({ type: "refine", job, rows: upcoming(ready, mine, 4) }).catch(() => null);
     if (!r || r.state === "gone" || r.state === "error") return;
     if (r.state !== "ready") {
       if (r.state === "downloading" && !told) { told = true; say("Nijimaku: downloading better word matching (135 MB, only once). Subtitles already work.", 8000); }
@@ -110,7 +135,8 @@ async function improve(me, job) {
     }
     if (me !== run || units !== mine) return;
     for (const [i, links] of r.rows) {
-      todo.delete(i); if (!links || i === shown) continue;
+      if (i === shown) continue; // came on screen meanwhile: improve it once it has gone
+      todo.delete(i); if (!links) continue;
       const u = mine[i]; u.ja.forEach(x => { delete x.g; }); u.en.forEach(x => { delete x.g; }); u.ai = true;
       links.forEach((l, g) => { u.ja[l.ja].g = g; l.en.forEach(e => { u.en[e].g = g; }); });
     }
@@ -152,7 +178,15 @@ browser.storage.local.get("settings").then(r => { S = nijiLoad(r.settings); begi
 browser.storage.onChanged.addListener(ch => {
   if (!ch.settings) return;
   const old = S; S = nijiLoad(ch.settings.newValue);
-  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai || old.followCC !== S.followCC) begin(); else { style(); shown = -2; }
+  if (old.enabled !== S.enabled || old.preferHuman !== S.preferHuman || old.ai !== S.ai || old.followCC !== S.followCC || old.translator !== S.translator) begin(); else { style(); shown = -2; }
+});
+/* Text a user can paste into a bug report: this video's timing around the current moment. No account details. */
+browser.runtime.onMessage.addListener(m => {
+  if (m.type !== "report") return undefined;
+  if (!facts || !video) return Promise.resolve(null);
+  const now = Math.round(video.currentTime * 1000), near = x => x.end > now - 12000 && x.start < now + 6000, { raw, ...f } = facts;
+  return Promise.resolve(JSON.stringify({ nijimaku: browser.runtime.getManifest().version, ...f, now, speed: video.playbackRate, offset: S.offset, note,
+    captions: raw.filter(near).map(c => [c.start, c.end, c.text, c.marks]), shown: units.filter(near).map(u => [Math.round(u.start), Math.round(u.end), u[u.lang].map((k, i) => (u.times[i] ? k.t + "@" + u.times[i].join("-") : k.t)).join(" "), u[u.other].map(k => k.t).join("")]) }, null, 1));
 });
 document.addEventListener("yt-navigate-finish", () => { if (new URLSearchParams(location.search).get("v") !== current || location.pathname !== "/watch") begin(); });
 document.addEventListener("keydown", e => {

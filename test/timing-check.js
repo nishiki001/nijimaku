@@ -22,4 +22,20 @@ t = C.timeTokens(en(cue.src.text), cue.src, twice, "en"); assert(t[6][0] < 2600,
 // units stay in order and never overlap the next line's first word
 u = C.fitUnits([{ start: 1000, end: 2000, times: [[1200, 2600]] }, { start: 2000, end: 3000, times: [[2700, 2900]] }]);
 assert(u[0].end >= 2600 && u[1].start >= 2600 && u[1].start <= 2700, JSON.stringify(u));
+// auto-captions cut mid-phrase are regrouped at pauses, keeping every word's time
+const raw = C.parse({ events: [seg(0, 4000, [["so", 0], [" today", 200], [" we're", 500], [" going", 700], [" to", 900], [" build", 1000]]), seg(1300, 5000, [["a", 0], [" castle", 100], [" and", 2200], [" then", 2400], [" we", 2600], [" fight", 2800]])] });
+const re = C.resegment(raw, "en"); assert.deepEqual(re.map(c => c.text), ["so today we're going to build a castle", "and then we fight"]);
+near(re[1].marks[1][1], 3700, 1, "then"); assert(re[0].end <= re[1].start);
+const long = C.resegment(C.parse({ events: [seg(0, 20000, Array.from({ length: 60 }, (_, i) => [(i ? " " : "") + "word" + i, i * 300]))] }), "en");
+assert(long.length > 3 && long.every(c => c.text.length <= 80) && long.map(c => c.text).join(" ").split(" ").length === 60);
+assert.deepEqual(C.resegment(C.parse({ events: [{ tStartMs: 0, dDurationMs: 2000, segs: [{ utf8: "I want to build" }] }, { tStartMs: 2000, dDurationMs: 2000, segs: [{ utf8: "a big castle." }] }, { tStartMs: 4000, dDurationMs: 1000, segs: [{ utf8: "Okay." }] }] }), "en").map(c => c.text), ["I want to build a big castle.", "Okay."]);
+
+// follow the voice being played
+const T = (lang, kind) => ({ lang, kind: kind || "" }), c = (l, v) => { const r = C.choose(l, true, v); return r && [r.lang, r.own.kind || "human", r.dub]; };
+assert.deepEqual(c([T("ja", "asr"), T("en", "asr")], "en"), ["en", "asr", false]);
+assert.deepEqual(c([T("ja", "asr"), T("en", "asr")], "ja"), ["ja", "asr", false]);
+assert.deepEqual(c([T("en", "asr")], "ja"), ["en", "asr", true]);
+assert.deepEqual(c([T("en", "asr"), T("ja")], "ja"), ["ja", "human", false]);
+assert.deepEqual(c([T("en", "asr"), T("en"), T("ja")], ""), ["en", "human", false]);
+assert.deepEqual(c([T("ja")], ""), ["ja", "human", false]); assert.equal(c([T("ko", "asr"), T("en")], ""), null); assert.equal(c([], ""), null);
 console.log("timing ok");
