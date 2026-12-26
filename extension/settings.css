@@ -1,0 +1,8 @@
+:root { color-scheme: dark; } body { width: 400px; max-width: 100%; box-sizing: border-box; margin: 0 auto; padding: 14px; background: #17171c; color: #eee; font: 14px/1.4 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; } h1 { font-size: 18px; margin: 0; }
+#preview { --nj-h: 330px; margin: 12px 0; padding: 14px 6px; border-radius: 10px; background: linear-gradient(135deg, #4b7a47, #6d9bd1); display: flex; justify-content: center; }
+fieldset { min-width: 0; border: 0; border-top: 1px solid #34343d; margin: 0 0 8px; padding: 8px 0 0; } legend { font-weight: 600; padding: 0 8px 0 0; color: #ffd95a; }
+label { display: flex; align-items: center; gap: 8px; margin: 7px 0; justify-content: space-between; } label input[type=range] { margin-left: auto; width: 140px; } output { width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+input:not([type]), input[list], select { width: 180px; box-sizing: border-box; padding: 5px; background: #26262e; color: #eee; border: 1px solid #45454f; border-radius: 6px; }
+#palette { display: flex; gap: 6px; } #palette input { flex: 1 1 0; width: 0; min-width: 0; height: 28px; padding: 0; border: 0; background: none; }
+button { padding: 7px 12px; background: #2d2d36; color: #eee; border: 1px solid #45454f; border-radius: 6px; } p { color: #aaa; }

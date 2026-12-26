@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Nijimaku settings</title><link rel="stylesheet" href="overlay.css"><link rel="stylesheet" href="settings.css"></head><body>
+<header><h1>Nijimaku</h1><label class="switch"><input type="checkbox" data-k="enabled"> On</label></header>
+<div id="preview"></div>
+<form>
+<fieldset><legend>Text</legend>
+<label>Japanese font <input list="fonts" data-k="jaFont"></label><label>English font <input list="fonts" data-k="enFont"></label>
+<label>Japanese size <input type="range" min="50" max="220" step="5" data-k="jaSize"><output></output></label>
+<label>English size <input type="range" min="50" max="220" step="5" data-k="enSize"><output></output></label>
+<label>Thickness <input type="range" min="300" max="900" step="100" data-k="weight"><output></output></label>
+<label>Furigana <input type="checkbox" data-k="furigana"></label>
+<label>Text outline <input type="checkbox" data-k="outline"></label>
+<label>Background darkness <input type="range" min="0" max="100" step="5" data-k="background"><output></output></label>
+<label>Distance from bottom <input type="range" min="0" max="80" data-k="bottom"><output></output></label>
+<label>Top line <select data-k="order"><option value="auto">The video's language</option><option value="ja">Always Japanese</option><option value="en">Always English</option></select></label>
+</fieldset>
+<fieldset><legend>Colours and spoken word</legend>
+<label>Colour words <select data-k="colours"><option value="all">All the time</option><option value="spoken">Only while spoken</option><option value="off">Never</option></select></label>
+<label>Spoken word grows by <input type="range" min="0" max="60" step="2" data-k="grow"><output></output></label>
+<label>Bolder while spoken <input type="checkbox" data-k="bold"></label>
+<label>Words without a match <input type="color" data-k="plain"></label>
+<div id="palette"></div>
+</fieldset>
+<fieldset><legend>Matching</legend>
+<label>Smarter matching with AI <input type="checkbox" data-k="ai"></label>
+<p id="ai">Downloads a 135 MB model once, then runs on this computer.</p>
+</fieldset>
+<fieldset><legend>Playback</legend>
+<label>Highlight earlier / later (ms) <input type="range" min="-1000" max="1000" step="50" data-k="offset"><output></output></label>
+<label>Pause while pointing at subtitles <input type="checkbox" data-k="pauseOnHover"></label>
+<label>Use human translations when there are any <input type="checkbox" data-k="preferHuman"></label>
+</fieldset>
+<button type="button" id="reset">Reset everything</button>
+</form>
+<p>Alt+J turns subtitles on and off. Point at a word for its meaning.</p>
+<datalist id="fonts"><option>Noto Sans CJK JP</option><option>Noto Serif CJK JP</option><option>Noto Sans</option><option>Noto Serif</option><option>IPAexGothic</option><option>IPAexMincho</option><option>M PLUS Rounded 1c</option><option>Kosugi Maru</option><option>Zen Maru Gothic</option><option>Inter</option><option>Ubuntu</option><option>DejaVu Sans</option><option>Liberation Sans</option><option>Comic Neue</option></datalist>
+<script src="lib/settings.js"></script><script src="settings.js"></script></body></html>

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 2,
+  "name": "Nijimaku: Japanese + English subtitles",
+  "short_name": "Nijimaku",
+  "version": "1.1.0",
+  "description": "Japanese and English subtitles together on YouTube. Matching words share a colour and grow as they are spoken. Free, open source, no account.",
+  "browser_specific_settings": {
+    "gecko": { "id": "nijimaku@nijimaku.local", "strict_min_version": "140.0", "data_collection_permissions": { "required": ["none"] } }
+  },
+  "permissions": ["storage", "https://www.youtube.com/*"],
+  "background": { "scripts": ["vendor/kuromoji.js", "lib/align.js", "lib/model.js", "vendor/onnxruntime/ort.wasm.min.js", "background.js"] },
+  "content_scripts": [
+    { "matches": ["https://www.youtube.com/*"], "js": ["page.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.youtube.com/*"], "js": ["lib/settings.js", "lib/captions.js", "content.js"], "css": ["overlay.css"], "run_at": "document_start" }
+  ],
+  "content_security_policy": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  "browser_action": { "default_popup": "settings.html", "default_title": "Nijimaku settings", "default_icon": "icon.svg" },
+  "options_ui": { "page": "settings.html", "browser_style": false },
+  "icons": { "48": "icon.svg", "96": "icon.svg" }
+}

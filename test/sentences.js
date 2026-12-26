@@ -1,0 +1,23 @@
+// [japanese, english, "ja=en words, ja=en words"] - expected matches, written by hand
+module.exports = [
+["この回路は簡単です", "This circuit is simple", "回路=circuit, 簡単=simple, この=This"],
+["レッドストーンで自動ドアを作ります", "I will make an automatic door with redstone", "レッドストーン=redstone, 作ります=make, ドア=door"],
+["クリーパーが後ろにいる", "There is a creeper behind you", "クリーパー=creeper, 後ろ=behind"],
+["昨日ダイヤモンドを見つけました", "I found diamonds yesterday", "昨日=yesterday, ダイヤモンド=diamonds, 見つけました=found"],
+["家を建てるために木を切ろう", "Let's cut trees to build a house", "家=house, 建てる=build, 木=trees, 切ろう=cut"],
+["私は朝ごはんを食べなかった", "I didn't eat breakfast", "私=I, 朝ごはん=breakfast, 食べなかった=didn't eat"],
+["村人と取引しましょう", "Let's trade with the villagers", "村人=villagers, 取引しましょう=trade"],
+["洞窟の中はとても暗い", "It is very dark inside the cave", "洞窟=cave, 中=inside, とても=very, 暗い=dark"],
+["三匹の羊がいます", "There are three sheep", "三=three, 羊=sheep"],
+["剣が壊れてしまった", "My sword broke", "剣=sword, 壊れてしまった=broke"],
+["日本語を勉強しています", "I am studying Japanese", "日本語=Japanese, 勉強しています=am studying"],
+["溶岩に落ちないでください", "Please don't fall into the lava", "溶岩=lava, 落ちないでください=fall"],
+["スティーブは強い", "Steve is strong", "スティーブ=Steve, 強い=strong"],
+["チャンネル登録お願いします", "Please subscribe to my channel", "チャンネル=channel, 登録=subscribe"],
+["この映画は面白くない", "This movie is not interesting", "映画=movie, 面白くない=not interesting"],
+["新しい村を探しに行く", "I'm going to look for a new village", "新しい=new, 村=village, 探し=look for"],
+["彼女は毎日水を飲む", "She drinks water every day", "彼女=She, 毎日=every day, 水=water, 飲む=drinks"],
+["ベッドで寝ると朝になります", "If you sleep in the bed it becomes morning", "ベッド=bed, 寝る=sleep, 朝=morning, なります=becomes"],
+["夜はモンスターが危険だ", "Monsters are dangerous at night", "夜=night, モンスター=Monsters, 危険=dangerous"],
+["作業台を置いてください", "Please place the crafting table", "作業台=crafting table, 置いて=place"],
+];
